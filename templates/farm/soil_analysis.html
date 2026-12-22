@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+
+{% block page_title %}{{ t.nav_soil }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="agri-card p-4">
+      <h5 class="fw-bold mb-1"><i class="bi bi-layers-fill text-primary me-2"></i>Soil Health Analyzer</h5>
+      <p class="small text-muted mb-3">Enter lab or sensor readings to calculate your 0–100 Soil Health Score and amendment plan.</p>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-sm-7"><label class="form-label">{{ form.plot_name.label }}</label>{{ form.plot_name }}</div>
+          <div class="col-sm-5"><label class="form-label">{{ form.soil_type.label }}</label>{{ form.soil_type }}</div>
+          <div class="col-sm-4"><label class="form-label">pH</label>{{ form.ph }}</div>
+          <div class="col-sm-4"><label class="form-label">Organic C %</label>{{ form.organic_carbon }}</div>
+          <div class="col-sm-4"><label class="form-label">Moisture %</label>{{ form.moisture }}</div>
+          <div class="col-sm-4"><label class="form-label">Nitrogen (N)</label>{{ form.nitrogen }}</div>
+          <div class="col-sm-4"><label class="form-label">Phosphorus (P)</label>{{ form.phosphorus }}</div>
+          <div class="col-sm-4"><label class="form-label">Potassium (K)</label>{{ form.potassium }}</div>
+          <div class="col-12"><label class="form-label">{{ form.ec_salinity.label }}</label>{{ form.ec_salinity }}</div>
+        </div>
+        <button type="submit" class="btn btn-agri w-100 mt-4">
+          <i class="bi bi-activity me-1"></i>Analyze Soil Health
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if result %}
+      <div class="agri-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <div>
+            <span class="badge badge-soft-success rounded-pill mb-1">{{ result.soil_type }} Soil</span>
+            <h4 class="fw-bold mb-0">{{ result.plot_name }}</h4>
+          </div>
+          <div class="text-center px-4 py-2 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-25">
+            <div class="small text-muted">Overall Score</div>
+            <div class="fs-2 fw-bold text-success lh-1">{{ result.health_score|floatformat:0 }}<span class="fs-6 text-muted">/100</span></div>
+            <div class="small fw-bold">{{ result.health_grade }}</div>
+          </div>
+        </div>
+
+        <div class="row g-3 align-items-center mb-3">
+          <div class="col-md-6" style="height:240px;">
+            <canvas id="soilRadarChart"></canvas>
+          </div>
+          <div class="col-md-6">
+            <div class="table-responsive">
+              <table class="table table-sm small mb-0">
+                <thead class="table-light"><tr><th>Parameter</th><th>Value</th><th>Status</th></tr></thead>
+                <tbody>
+                  {% for param, info in result.status_breakdown.items %}
+                    <tr>
+                      <td class="fw-semibold">{{ param }}</td>
+                      <td>{{ info.value }}</td>
+                      <td>
+                        <span class="badge {% if info.status == 'Optimal' %}badge-soft-success{% elif info.status == 'Low' or info.status == 'Moderate' %}badge-soft-warning{% else %}badge-soft-danger{% endif %}">
+                          {{ info.status }}
+                        </span>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <h6 class="fw-bold mb-2">Actionable Soil Improvement Plan</h6>
+        <ul class="list-group list-group-flush small">
+          {% for rec in result.recommendations %}
+            <li class="list-group-item px-0"><i class="bi bi-check2-circle text-success me-2"></i>{{ rec }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div class="agri-card p-5 text-center mb-4">
+        <div class="kpi-icon bg-primary bg-opacity-10 text-primary mx-auto mb-3" style="width:64px;height:64px;font-size:1.8rem;">
+          <i class="bi bi-layers-fill"></i>
+        </div>
+        <h5 class="fw-bold">Check Soil Fertility &amp; Balance</h5>
+        <p class="text-muted small mb-0">Submit your field parameters to receive a radar chart, nutrient rating table, and organic/lime/gypsum recommendations.</p>
+      </div>
+    {% endif %}
+
+    <div class="agri-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Soil Test History</h6>
+        <a href="{% url 'export_csv' 'soil' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-download me-1"></i>CSV</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover small mb-0">
+          <thead class="table-light"><tr><th>Date</th><th>Plot</th><th>Score</th><th>pH</th><th>NPK</th><th></th></tr></thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td class="text-muted">{{ row.created_at|date:"d M, H:i" }}</td>
+                <td class="fw-semibold">{{ row.plot_name }}</td>
+                <td><span class="badge badge-soft-success">{{ row.health_score|floatformat:0 }}/100</span></td>
+                <td>{{ row.ph }}</td>
+                <td>{{ row.nitrogen|floatformat:0 }}-{{ row.phosphorus|floatformat:0 }}-{{ row.potassium|floatformat:0 }}</td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'delete_record' 'soil' row.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-link text-danger btn-sm p-0"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-3">No soil tests recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if chart_json %}
+<script>
+  const sData = {{ chart_json|safe }};
+  new Chart(document.getElementById("soilRadarChart"), {
+    type: "radar",
+    data: {
+      labels: sData.labels,
+      datasets: [{
+        label: "Score",
+        data: sData.scores,
+        backgroundColor: "rgba(21,128,61,0.2)",
+        borderColor: "#15803d",
+        pointBackgroundColor: "#15803d"
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { r: { suggestedMin: 0, suggestedMax: 100 } }, plugins: { legend: { display: false } } }
+  });
+</script>
+{% endif %}
+{% endblock %}

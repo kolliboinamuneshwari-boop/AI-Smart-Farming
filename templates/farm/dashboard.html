@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+
+{% block page_title %}{{ t.nav_dashboard }}{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<div class="hero-banner mb-4">
+  <div class="row align-items-center g-3 position-relative" style="z-index:1;">
+    <div class="col-lg-8">
+      <div class="small text-white-50 mb-1">
+        <i class="bi bi-calendar3 me-1"></i><span id="liveClock">{{ now|date:"D, d M Y • H:i" }}</span>
+        &nbsp;•&nbsp;<i class="bi bi-geo-alt me-1"></i>{{ user_profile.location|default:"Hyderabad" }}
+      </div>
+      <h2 class="fw-bold mb-1">{{ t.welcome_back }}, {{ user.first_name|default:user.username }}!</h2>
+      <p class="mb-0 text-white-50">
+        {{ user_profile.farm_name|default:"My Smart Farm" }} ({{ user_profile.farm_size_acres|default:"5" }} acres) — AI insights, soil metrics, weather alerts, and robot telemetry are synced.
+      </p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      <div class="d-inline-flex align-items-center gap-3 bg-white bg-opacity-10 border border-light border-opacity-25 rounded-4 px-3 py-2">
+        <i class="bi {{ weather.icon }} fs-1 text-warning"></i>
+        <div class="text-start">
+          <div class="fs-4 fw-bold lh-1">{{ weather.temperature }}°C</div>
+          <div class="small text-white-50">{{ weather.city }} • {{ weather.condition }}</div>
+          <div class="small"><i class="bi bi-droplet me-1"></i>{{ weather.humidity }}% &nbsp;<i class="bi bi-wind me-1"></i>{{ weather.wind_speed }} km/h</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card d-flex align-items-center gap-3">
+      <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-flower1"></i></div>
+      <div>
+        <div class="text-muted small">{{ t.crop_recs }}</div>
+        <div class="fs-4 fw-bold lh-sm">{{ crop_count }}</div>
+        <div class="small text-success">{% if latest_crop %}Top: {{ latest_crop.recommended_crop }}{% else %}Ready to run{% endif %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card d-flex align-items-center gap-3">
+      <div class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-layers-fill"></i></div>
+      <div>
+        <div class="text-muted small">{{ t.soil_health }}</div>
+        <div class="fs-4 fw-bold lh-sm">{% if latest_soil %}{{ latest_soil.health_score|floatformat:0 }}<span class="fs-6 text-muted">/100</span>{% else %}—{% endif %}</div>
+        <div class="small text-primary">{% if latest_soil %}{{ latest_soil.health_grade }}{% else %}Run first soil test{% endif %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card d-flex align-items-center gap-3">
+      <div class="kpi-icon bg-danger bg-opacity-10 text-danger"><i class="bi bi-bug-fill"></i></div>
+      <div>
+        <div class="text-muted small">{{ t.disease_scans }}</div>
+        <div class="fs-4 fw-bold lh-sm">{{ disease_count }}</div>
+        <div class="small {% if latest_disease and latest_disease.severity != 'None' %}text-danger{% else %}text-success{% endif %}">
+          {% if latest_disease %}{{ latest_disease.severity }} risk{% else %}No scans yet{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="kpi-card d-flex align-items-center gap-3">
+      <div class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-robot"></i></div>
+      <div>
+        <div class="text-muted small">{{ t.robot_status }}</div>
+        <div class="fs-4 fw-bold lh-sm">{{ active_robots }}/{{ robots.count }} <span class="fs-6 text-muted">Active</span></div>
+        <div class="small text-muted">{% if primary_robot %}Battery: {{ primary_robot.battery_pct }}%{% else %}Online{% endif %}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="agri-card p-3 p-md-4 mb-4">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h6 class="fw-bold mb-0"><i class="bi bi-lightning-charge-fill text-warning me-1"></i>{{ t.quick_actions }}</h6>
+    <a href="{% url 'history' %}" class="small text-success text-decoration-none fw-semibold">View all reports <i class="bi bi-arrow-right"></i></a>
+  </div>
+  <div class="row g-2 g-md-3 row-cols-2 row-cols-sm-4">
+    <div class="col"><a href="{% url 'crop_recommendation' %}" class="quick-action-tile"><i class="bi bi-flower1"></i><span>Crops</span></a></div>
+    <div class="col"><a href="{% url 'fertilizer_recommendation' %}" class="quick-action-tile"><i class="bi bi-droplet-half"></i><span>Fertilizer</span></a></div>
+    <div class="col"><a href="{% url 'disease_detection' %}" class="quick-action-tile"><i class="bi bi-camera-fill"></i><span>Disease AI</span></a></div>
+    <div class="col"><a href="{% url 'weather' %}" class="quick-action-tile"><i class="bi bi-cloud-sun-fill"></i><span>Weather</span></a></div>
+    <div class="col"><a href="{% url 'soil_analysis' %}" class="quick-action-tile"><i class="bi bi-layers-fill"></i><span>Soil Test</span></a></div>
+    <div class="col"><a href="{% url 'irrigation_recommendation' %}" class="quick-action-tile"><i class="bi bi-moisture"></i><span>Irrigation</span></a></div>
+    <div class="col"><a href="{% url 'robot_control' %}" class="quick-action-tile"><i class="bi bi-robot"></i><span>Robot Hub</span></a></div>
+    <div class="col"><a href="{% url 'profit_estimator' %}" class="quick-action-tile"><i class="bi bi-calculator-fill"></i><span>Profit Calc</span></a></div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="agri-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h6 class="fw-bold mb-0">7-Day Temperature Forecast</h6>
+          <small class="text-muted">{{ weather.city }} • {{ weather.source }}</small>
+        </div>
+        <a href="{% url 'weather' %}" class="btn btn-soft-agri btn-sm">Details</a>
+      </div>
+      <div style="height:260px;"><canvas id="weatherChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="agri-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h6 class="fw-bold mb-0">Soil Nutrient &amp; Health Profile</h6>
+          <small class="text-muted">{% if latest_soil %}{{ latest_soil.plot_name }} ({{ latest_soil.soil_type }}){% else %}Sample baseline{% endif %}</small>
+        </div>
+        <a href="{% url 'soil_analysis' %}" class="btn btn-soft-agri btn-sm">Analyze Soil</a>
+      </div>
+      <div style="height:260px;"><canvas id="soilChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Activity & Fleet Row -->
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="agri-card p-4 h-100">
+      <h6 class="fw-bold mb-3">{{ t.recent_activity }}</h6>
+      {% if activities %}
+        <div class="list-group list-group-flush">
+          {% for act in activities %}
+            <a href="{% url act.url %}" class="list-group-item list-group-item-action px-0 d-flex align-items-center gap-3 border-light">
+              <span class="kpi-icon bg-{{ act.color }} bg-opacity-10 text-{{ act.color }}" style="width:40px;height:40px;font-size:1.05rem;">
+                <i class="bi {{ act.icon }}"></i>
+              </span>
+              <div class="flex-grow-1 min-w-0">
+                <div class="fw-semibold small text-truncate">{{ act.title }}</div>
+                <div class="text-muted" style="font-size:.78rem;">{{ act.meta }}</div>
+              </div>
+              <span class="small text-muted text-nowrap">{{ act.time|timesince }} ago</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No activity yet. Run a Crop Recommendation or Soil Analysis to get started!</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="agri-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-robot text-success me-1"></i>Autonomous Fleet Status</h6>
+        <a href="{% url 'robot_control' %}" class="btn btn-agri btn-sm">Control Center</a>
+      </div>
+      {% for bot in robots %}
+        <div class="p-3 rounded-3 bg-light border mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <div class="fw-bold">{{ bot.name }} <span class="text-muted fw-normal small">({{ bot.model_code }})</span></div>
+              <div class="small text-muted">{{ bot.current_zone }}</div>
+            </div>
+            <span class="badge rounded-pill px-3 py-1 {% if bot.status == 'Active' %}badge-soft-success{% elif bot.status == 'Emergency Stop' %}badge-soft-danger{% elif bot.status == 'Charging' or bot.status == 'Returning' %}badge-soft-warning{% else %}badge-soft-secondary{% endif %}">
+              {{ bot.status }}
+            </span>
+          </div>
+          <div class="d-flex justify-content-between small mb-1"><span>Battery</span><span class="fw-semibold">{{ bot.battery_pct }}%</span></div>
+          <div class="progress mb-2" style="height:6px;">
+            <div class="progress-bar {% if bot.battery_pct < 25 %}bg-danger{% elif bot.battery_pct < 55 %}bg-warning{% else %}bg-success{% endif %}" style="width:{{ bot.battery_pct }}%"></div>
+          </div>
+          <div class="small text-muted"><i class="bi bi-terminal me-1"></i>{{ bot.last_command }}</div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const days = {{ forecast_days_json|safe }};
+  const maxT = {{ forecast_max_json|safe }};
+  const minT = {{ forecast_min_json|safe }};
+  new Chart(document.getElementById("weatherChart"), {
+    type: "line",
+    data: {
+      labels: days,
+      datasets: [
+        { label: "Max °C", data: maxT, borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.12)", tension: 0.35, fill: true },
+        { label: "Min °C", data: minT, borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.08)", tension: 0.35, fill: true }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+  });
+
+  new Chart(document.getElementById("soilChart"), {
+    type: "radar",
+    data: {
+      labels: {{ soil_labels_json|safe }},
+      datasets: [{
+        label: "Health Score",
+        data: {{ soil_scores_json|safe }},
+        backgroundColor: "rgba(22, 163, 74, 0.22)",
+        borderColor: "#15803d",
+        pointBackgroundColor: "#15803d"
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: { r: { suggestedMin: 0, suggestedMax: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+</script>
+{% endblock %}

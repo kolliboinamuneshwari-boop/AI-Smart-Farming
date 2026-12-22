@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ t.nav_register }} — {{ t.app_name }}{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+  <div class="auth-card row g-0">
+    <div class="col-lg-5 d-none d-lg-block">
+      <div class="auth-side" style="background-image: url('{% static 'images/agronomist-call.jpg' %}');">
+        <div>
+          <a href="{% url 'home' %}" class="text-white text-decoration-none d-flex align-items-center gap-2 fw-bold fs-5">
+            <span class="brand-icon" style="width:36px;height:36px;font-size:1rem;"><i class="bi bi-cpu"></i></span>
+            {{ t.app_name }}
+          </a>
+        </div>
+        <div>
+          <h3 class="fw-bold mb-2">Launch Your Smart Farm Today</h3>
+          <p class="small text-white-50 mb-0">Register once to save soil tests, crop plans, leaf disease scans, irrigation logs, and command your own farm robot fleet.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7 p-4 p-md-5">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="{% url 'home' %}" class="text-decoration-none text-muted small"><i class="bi bi-arrow-left me-1"></i>Home</a>
+        <span class="badge badge-soft-success rounded-pill px-3 py-1">Free Account</span>
+      </div>
+
+      <h3 class="fw-bold mb-1">Create Farmer Account</h3>
+      <p class="text-muted small mb-4">All recommendations &amp; history are stored securely in your workspace.</p>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <label class="form-label">{{ form.first_name.label }}</label>
+            {{ form.first_name }}
+            {% if form.first_name.errors %}<div class="text-danger small">{{ form.first_name.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">{{ form.username.label }}</label>
+            {{ form.username }}
+            {% if form.username.errors %}<div class="text-danger small">{{ form.username.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="col-12">
+            <label class="form-label">{{ form.email.label }}</label>
+            {{ form.email }}
+            {% if form.email.errors %}<div class="text-danger small">{{ form.email.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">{{ form.farm_name.label }}</label>
+            {{ form.farm_name }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">{{ form.location.label }}</label>
+            {{ form.location }}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">{{ form.password1.label }}</label>
+            {{ form.password1 }}
+            {% if form.password1.errors %}<div class="text-danger small">{{ form.password1.errors.0 }}</div>{% endif %}
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label">{{ form.password2.label }}</label>
+            {{ form.password2 }}
+            {% if form.password2.errors %}<div class="text-danger small">{{ form.password2.errors.0 }}</div>{% endif %}
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-agri w-100 py-2 mt-4 mb-3">
+          <i class="bi bi-person-plus me-1"></i>{{ t.nav_register }}
+        </button>
+      </form>
+
+      <p class="small text-muted text-center mb-0">
+        Already have an account? <a href="{% url 'login' %}" class="fw-semibold text-success text-decoration-none">{{ t.nav_login }}</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

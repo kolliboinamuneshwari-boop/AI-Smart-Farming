@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ t.nav_login }} — {{ t.app_name }}{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+  <div class="auth-card row g-0">
+    <div class="col-lg-5 d-none d-lg-block">
+      <div class="auth-side" style="background-image: url('{% static 'images/login-hero.jpg' %}');">
+        <div>
+          <a href="{% url 'home' %}" class="text-white text-decoration-none d-flex align-items-center gap-2 fw-bold fs-5">
+            <span class="brand-icon" style="width:36px;height:36px;font-size:1rem;"><i class="bi bi-cpu"></i></span>
+            {{ t.app_name }}
+          </a>
+        </div>
+        <div>
+          <h3 class="fw-bold mb-2">Smart Decisions. Healthier Harvests.</h3>
+          <p class="small text-white-50 mb-0">Access AI crop planning, leaf disease detection, soil testing, live weather, irrigation schedules, and autonomous farming robots in one dashboard.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7 p-4 p-md-5">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <a href="{% url 'home' %}" class="text-decoration-none text-muted small"><i class="bi bi-arrow-left me-1"></i>Home</a>
+        <div class="dropdown">
+          <button class="btn btn-soft-agri btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-translate me-1"></i>{{ current_lang_label }}</button>
+          <ul class="dropdown-menu dropdown-menu-end border-0 shadow-sm">
+            {% for code, label in lang_options.items %}
+              <li><a class="dropdown-item" href="{% url 'set_language' code %}">{{ label }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="fw-bold mb-1">{{ t.welcome_back }}!</h3>
+      <p class="text-muted small mb-4">Sign in to manage your farm intelligence dashboard.</p>
+
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }} rounded-3 py-2 small">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.identifier.id_for_label }}">{{ form.identifier.label }}</label>
+          {{ form.identifier }}
+          {% if form.identifier.errors %}<div class="text-danger small mt-1">{{ form.identifier.errors.0 }}</div>{% endif %}
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+          {{ form.password }}
+          {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>{% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-agri w-100 py-2 mb-3">
+          <i class="bi bi-box-arrow-in-right me-1"></i>{{ t.nav_login }}
+        </button>
+      </form>
+
+      <div class="p-3 rounded-3 bg-light border d-flex align-items-center justify-content-between gap-2 mb-3">
+        <div class="small">
+          <div class="fw-semibold text-dark">Demo Farmer Account</div>
+          <span class="text-muted"><code>demo</code> / <code>SmartFarm@123</code></span>
+        </div>
+        <button type="button" class="btn btn-soft-agri btn-sm" id="fillDemoBtn">Fill Demo</button>
+      </div>
+
+      <p class="small text-muted text-center mb-0">
+        New to {{ t.app_name }}? <a href="{% url 'register' %}" class="fw-semibold text-success text-decoration-none">{{ t.nav_register }}</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.getElementById("fillDemoBtn")?.addEventListener("click", () => {
+    document.getElementById("id_identifier").value = "demo";
+    document.getElementById("id_password").value = "SmartFarm@123";
+  });
+</script>
+{% endblock %}

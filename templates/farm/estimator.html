@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load farm_tags %}
+
+{% block page_title %}{{ t.nav_estimator }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="agri-card p-4">
+      <h5 class="fw-bold mb-1"><i class="bi bi-calculator-fill text-warning me-2"></i>Yield &amp; Profit Estimator</h5>
+      <p class="small text-muted mb-3">Quickly forecast revenue, total input cost, net profit, and ROI for any crop.</p>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3"><label class="form-label">{{ form.crop.label }}</label>{{ form.crop }}</div>
+        <div class="mb-3"><label class="form-label">{{ form.area_acres.label }}</label>{{ form.area_acres }}</div>
+        <div class="mb-3"><label class="form-label">{{ form.yield_per_acre_qtl.label }}</label>{{ form.yield_per_acre_qtl }}</div>
+        <div class="mb-3"><label class="form-label">{{ form.market_price_per_qtl.label }}</label>{{ form.market_price_per_qtl }}</div>
+        <div class="mb-3"><label class="form-label">{{ form.input_cost.label }}</label>{{ form.input_cost }}</div>
+        <button type="button" class="btn btn-soft-agri w-100 mb-2" id="fillRefBtn">
+          <i class="bi bi-magic me-1"></i>Load Typical Market Benchmark
+        </button>
+        <button type="submit" class="btn btn-agri w-100">
+          <i class="bi bi-graph-up-arrow me-1"></i>Calculate &amp; Save Estimate
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if result %}
+      <div class="agri-card p-4 mb-4">
+        <span class="badge badge-soft-warning rounded-pill mb-2">{{ result.crop }} • {{ result.area_acres }} acres</span>
+        <div class="row g-3 text-center mt-1">
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-light border"><div class="small text-muted">Total Yield</div><div class="fs-5 fw-bold">{{ result.total_yield_qtl }} qtl</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-light border"><div class="small text-muted">Gross Revenue</div><div class="fs-5 fw-bold text-primary">{{ result.gross_revenue|currency_inr }}</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-success bg-opacity-10 border border-success border-opacity-25"><div class="small text-muted">Net Profit</div><div class="fs-5 fw-bold text-success">{{ result.net_profit|currency_inr }}</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-warning bg-opacity-10 border border-warning border-opacity-25"><div class="small text-muted">Est. ROI</div><div class="fs-5 fw-bold text-dark">{{ result.roi_pct }}%</div></div></div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="agri-card p-4">
+      <h6 class="fw-bold mb-3">Saved Profit Estimates</h6>
+      <div class="table-responsive">
+        <table class="table table-hover small mb-0">
+          <thead class="table-light"><tr><th>Crop</th><th>Area</th><th>Revenue</th><th>Net Profit</th><th>ROI</th><th></th></tr></thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td class="fw-bold">{{ row.crop }}</td>
+                <td>{{ row.area_acres }} ac</td>
+                <td>{{ row.gross_revenue|currency_inr }}</td>
+                <td class="fw-bold {% if row.net_profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{ row.net_profit|currency_inr }}</td>
+                <td><span class="badge {% if row.roi_pct >= 0 %}badge-soft-success{% else %}badge-soft-danger{% endif %}">{{ row.roi_pct }}%</span></td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'delete_record' 'profit' row.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-link text-danger btn-sm p-0"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-3">No profit estimates saved yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const MARKET_REF = {{ market_ref_json|safe }};
+  document.getElementById("fillRefBtn")?.addEventListener("click", () => {
+    const crop = document.getElementById("id_crop").value;
+    const area = parseFloat(document.getElementById("id_area_acres").value) || 1;
+    const ref = MARKET_REF[crop];
+    if (ref) {
+      document.getElementById("id_yield_per_acre_qtl").value = ref.yield;
+      document.getElementById("id_market_price_per_qtl").value = ref.price;
+      document.getElementById("id_input_cost").value = Math.round(ref.cost_per_acre * area);
+    }
+  });
+</script>
+{% endblock %}

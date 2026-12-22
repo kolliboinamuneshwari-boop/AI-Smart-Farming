@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+
+{% block page_title %}{{ t.nav_irrigation }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="agri-card p-4">
+      <h5 class="fw-bold mb-1"><i class="bi bi-moisture text-info me-2"></i>Smart Irrigation Planner</h5>
+      <p class="small text-muted mb-3">ETc-based calculation for exact water volume, pump runtime, and water-saving method advice.</p>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-sm-6"><label class="form-label">{{ form.crop.label }}</label>{{ form.crop }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.growth_stage.label }}</label>{{ form.growth_stage }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.soil_type.label }}</label>{{ form.soil_type }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.method.label }}</label>{{ form.method }}</div>
+          <div class="col-sm-4"><label class="form-label">Moisture %</label>{{ form.current_moisture }}</div>
+          <div class="col-sm-4"><label class="form-label">Temp °C</label>{{ form.temperature }}</div>
+          <div class="col-sm-4"><label class="form-label">Humidity %</label>{{ form.humidity }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.expected_rain.label }}</label>{{ form.expected_rain }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.area_acres.label }}</label>{{ form.area_acres }}</div>
+        </div>
+        <button type="submit" class="btn btn-agri w-100 mt-4">
+          <i class="bi bi-droplet-fill me-1"></i>Calculate Irrigation Schedule
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if result %}
+      <div class="agri-card p-4 mb-4 border-start border-4 {% if result.should_irrigate %}border-info{% else %}border-success{% endif %}">
+        <span class="badge rounded-pill px-3 py-1 mb-2 {% if result.should_irrigate %}badge-soft-info{% else %}badge-soft-success{% endif %}">
+          {% if result.should_irrigate %}Irrigation Recommended{% else %}Pause / Hold Watering{% endif %}
+        </span>
+        <h4 class="fw-bold mb-2">{{ result.crop }} — {{ result.method }} ({{ result.area_acres }} ac)</h4>
+        <p class="small text-muted mb-3">{{ result.advice }}</p>
+
+        <div class="row g-3 text-center">
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="small text-muted">Water Depth</div>
+              <div class="fs-4 fw-bold text-primary">{{ result.water_depth_mm|floatformat:1 }} mm</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="small text-muted">Total Volume</div>
+              <div class="fs-5 fw-bold text-info">{{ result.water_liters|floatformat:0 }} L</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="small text-muted">Pump Runtime</div>
+              <div class="fs-4 fw-bold text-dark">{{ result.duration_minutes }} min</div>
+            </div>
+          </div>
+          <div class="col-6 col-md-3">
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="small text-muted">Water Saved</div>
+              <div class="fs-4 fw-bold text-success">{{ result.water_saving_pct }}%</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 p-3 rounded-3 bg-light small d-flex flex-wrap justify-content-between gap-2">
+          <span><i class="bi bi-clock text-success me-1"></i><strong>Best Window:</strong> {{ result.optimal_window }}</span>
+          <span><i class="bi bi-arrow-repeat text-info me-1"></i><strong>Next Check:</strong> Every {{ result.next_interval_days }} day(s)</span>
+        </div>
+      </div>
+    {% else %}
+      <div class="agri-card p-5 text-center mb-4">
+        <div class="kpi-icon bg-info bg-opacity-10 text-info mx-auto mb-3" style="width:64px;height:64px;font-size:1.8rem;">
+          <i class="bi bi-moisture"></i>
+        </div>
+        <h5 class="fw-bold">Optimize Every Drop of Water</h5>
+        <p class="text-muted small mb-0">Enter soil moisture, weather, crop stage &amp; field size to calculate exact irrigation duration and water savings.</p>
+      </div>
+    {% endif %}
+
+    <div class="agri-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Irrigation Schedule History</h6>
+        <a href="{% url 'export_csv' 'irrigation' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-download me-1"></i>CSV</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover small mb-0">
+          <thead class="table-light"><tr><th>Date</th><th>Crop / Method</th><th>Status</th><th>Depth</th><th>Duration</th><th></th></tr></thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td class="text-muted">{{ row.created_at|date:"d M, H:i" }}</td>
+                <td class="fw-semibold">{{ row.crop }} <span class="text-muted">({{ row.method }})</span></td>
+                <td>
+                  {% if row.should_irrigate %}
+                    <span class="badge badge-soft-info">Irrigate</span>
+                  {% else %}
+                    <span class="badge badge-soft-success">Hold</span>
+                  {% endif %}
+                </td>
+                <td>{{ row.water_depth_mm|floatformat:1 }} mm</td>
+                <td>{{ row.duration_minutes }} min</td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'delete_record' 'irrigation' row.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-link text-danger btn-sm p-0"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-3">No irrigation plans saved yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load farm_tags %}
+
+{% block page_title %}{{ t.nav_history }}{% endblock %}
+
+{% block content %}
+<div class="agri-card p-4 mb-4">
+  <h5 class="fw-bold mb-1">Download CSV Farm Reports</h5>
+  <p class="small text-muted mb-3">Export any saved module dataset for offline analysis or sharing with agronomists.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'export_csv' 'crops' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-filetype-csv me-1"></i>Crop Recommendations</a>
+    <a href="{% url 'export_csv' 'fertilizer' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-filetype-csv me-1"></i>Fertilizer Plans</a>
+    <a href="{% url 'export_csv' 'disease' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-filetype-csv me-1"></i>Disease Scans</a>
+    <a href="{% url 'export_csv' 'soil' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-filetype-csv me-1"></i>Soil Analyses</a>
+    <a href="{% url 'export_csv' 'irrigation' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-filetype-csv me-1"></i>Irrigation Logs</a>
+  </div>
+</div>
+
+<div class="agri-card p-4">
+  <ul class="nav nav-pills mb-3 gap-1" role="tablist">
+    <li class="nav-item"><button class="nav-link active btn-sm" data-bs-toggle="pill" data-bs-target="#tab-crops">Crops ({{ crop_history.count }})</button></li>
+    <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-fert">Fertilizer ({{ fert_history.count }})</button></li>
+    <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-disease">Disease ({{ disease_history.count }})</button></li>
+    <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-soil">Soil ({{ soil_history.count }})</button></li>
+    <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-irr">Irrigation ({{ irrigation_history.count }})</button></li>
+    <li class="nav-item"><button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-profit">Profit ({{ profit_history.count }})</button></li>
+  </ul>
+
+  <div class="tab-content small">
+    <div class="tab-pane fade show active" id="tab-crops">
+      <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Crop</th><th>Confidence</th><th>Soil / Season</th><th>NPK</th></tr></thead><tbody>
+        {% for r in crop_history %}<tr><td>{{ r.created_at|date:"d M Y, H:i" }}</td><td class="fw-bold text-success">{{ r.recommended_crop }}</td><td>{{ r.confidence|floatformat:1 }}%</td><td>{{ r.soil_type }} / {{ r.season }}</td><td>{{ r.nitrogen|floatformat:0 }}-{{ r.phosphorus|floatformat:0 }}-{{ r.potassium|floatformat:0 }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No records.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-fert">
+      <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Crop</th><th>Stage</th><th>Primary Recommendation</th><th>Area</th></tr></thead><tbody>
+        {% for r in fert_history %}<tr><td>{{ r.created_at|date:"d M Y, H:i" }}</td><td class="fw-bold">{{ r.crop }}</td><td>{{ r.growth_stage }}</td><td>{{ r.primary_fertilizer }}</td><td>{{ r.area_acres }} ac</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No records.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-disease">
+      <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Crop</th><th>Disease</th><th>Severity</th><th>Health Score</th></tr></thead><tbody>
+        {% for r in disease_history %}<tr><td>{{ r.created_at|date:"d M Y, H:i" }}</td><td>{{ r.crop_name }}</td><td class="fw-bold">{{ r.predicted_disease }}</td><td>{{ r.severity }}</td><td>{{ r.health_score|floatformat:0 }}%</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No records.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-soil">
+      <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Plot</th><th>Type</th><th>Score</th><th>Grade</th></tr></thead><tbody>
+        {% for r in soil_history %}<tr><td>{{ r.created_at|date:"d M Y, H:i" }}</td><td class="fw-bold">{{ r.plot_name }}</td><td>{{ r.soil_type }}</td><td>{{ r.health_score|floatformat:0 }}/100</td><td>{{ r.health_grade }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No records.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-irr">
+      <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Crop</th><th>Method</th><th>Depth</th><th>Duration</th></tr></thead><tbody>
+        {% for r in irrigation_history %}<tr><td>{{ r.created_at|date:"d M Y, H:i" }}</td><td class="fw-bold">{{ r.crop }}</td><td>{{ r.method }}</td><td>{{ r.water_depth_mm|floatformat:1 }} mm</td><td>{{ r.duration_minutes }} min</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No records.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+
+    <div class="tab-pane fade" id="tab-profit">
+      <div class="table-responsive"><table class="table table-hover mb-0"><thead class="table-light"><tr><th>Date</th><th>Crop</th><th>Area</th><th>Net Profit</th><th>ROI</th></tr></thead><tbody>
+        {% for r in profit_history %}<tr><td>{{ r.created_at|date:"d M Y, H:i" }}</td><td class="fw-bold">{{ r.crop }}</td><td>{{ r.area_acres }} ac</td><td class="fw-bold text-success">{{ r.net_profit|currency_inr }}</td><td>{{ r.roi_pct }}%</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted py-3">No records.</td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

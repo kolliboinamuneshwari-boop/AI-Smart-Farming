@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block page_title %}{{ t.nav_fertilizer }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="agri-card p-4">
+      <h5 class="fw-bold mb-1"><i class="bi bi-droplet-half text-warning me-2"></i>Fertilizer &amp; Nutrient Planner</h5>
+      <p class="small text-muted mb-3">Compare current soil NPK against crop-stage targets and get exact dosage per acre.</p>
+
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-sm-6"><label class="form-label">{{ form.crop.label }}</label>{{ form.crop }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.growth_stage.label }}</label>{{ form.growth_stage }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.soil_type.label }}</label>{{ form.soil_type }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.preference.label }}</label>{{ form.preference }}</div>
+          <div class="col-sm-4"><label class="form-label">Current N</label>{{ form.nitrogen }}</div>
+          <div class="col-sm-4"><label class="form-label">Current P</label>{{ form.phosphorus }}</div>
+          <div class="col-sm-4"><label class="form-label">Current K</label>{{ form.potassium }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.ph.label }}</label>{{ form.ph }}</div>
+          <div class="col-sm-6"><label class="form-label">{{ form.area_acres.label }}</label>{{ form.area_acres }}</div>
+        </div>
+        <button type="submit" class="btn btn-agri w-100 mt-4">
+          <i class="bi bi-calculator me-1"></i>Generate Fertilizer Plan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if result %}
+      <div class="agri-card p-4 mb-4 border-start border-4 border-warning">
+        <span class="badge badge-soft-warning rounded-pill mb-2">{{ result.preference }} Plan • {{ result.area_acres }} acres</span>
+        <h4 class="fw-bold mb-1">{{ result.primary_fertilizer }}</h4>
+        <p class="text-muted small mb-3">{{ result.dosage_summary }}</p>
+
+        <div class="mb-4" style="height:220px;"><canvas id="npkChart"></canvas></div>
+
+        <h6 class="fw-bold mb-2">Recommended Application Schedule</h6>
+        <div class="table-responsive">
+          <table class="table table-bordered small mb-0">
+            <thead class="table-light">
+              <tr><th>Fertilizer / Amendment</th><th>Per Acre</th><th>Total ({{ result.area_acres }} ac)</th><th>Timing &amp; Purpose</th></tr>
+            </thead>
+            <tbody>
+              {% for item in result.plan_items %}
+                <tr>
+                  <td class="fw-bold">{{ item.name }}</td>
+                  <td>{{ item.per_acre }}</td>
+                  <td class="text-success fw-semibold">{{ item.total }}</td>
+                  <td>
+                    <div class="fw-semibold">{{ item.timing }}</div>
+                    <div class="text-muted">{{ item.role }}</div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    {% else %}
+      <div class="agri-card p-5 text-center mb-4">
+        <div class="kpi-icon bg-warning bg-opacity-10 text-warning mx-auto mb-3" style="width:64px;height:64px;font-size:1.8rem;">
+          <i class="bi bi-droplet-half"></i>
+        </div>
+        <h5 class="fw-bold">Calculate Exact Nutrient Dosage</h5>
+        <p class="text-muted small mb-0">Supports Balanced, Organic, and Fast-Release Chemical feeding plans with pH lime/gypsum adjustments.</p>
+      </div>
+    {% endif %}
+
+    <div class="agri-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Recent Fertilizer Plans</h6>
+        <a href="{% url 'export_csv' 'fertilizer' %}" class="btn btn-soft-agri btn-sm"><i class="bi bi-download me-1"></i>CSV</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover small mb-0">
+          <thead class="table-light">
+            <tr><th>Date</th><th>Crop / Stage</th><th>Primary Focus</th><th>Area</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td class="text-muted">{{ row.created_at|date:"d M, H:i" }}</td>
+                <td class="fw-semibold">{{ row.crop }} <span class="text-muted">({{ row.growth_stage }})</span></td>
+                <td>{{ row.primary_fertilizer }}</td>
+                <td>{{ row.area_acres }} ac</td>
+                <td class="text-end">
+                  <form method="post" action="{% url 'delete_record' 'fertilizer' row.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-link text-danger btn-sm p-0"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No fertilizer recommendations yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if chart_data_json %}
+<script>
+  const d = {{ chart_data_json|safe }};
+  new Chart(document.getElementById("npkChart"), {
+    type: "bar",
+    data: {
+      labels: ["Nitrogen (N)", "Phosphorus (P)", "Potassium (K)"],
+      datasets: [
+        { label: "Current Soil (mg/kg)", data: d.current, backgroundColor: "#94a3b8", borderRadius: 6 },
+        { label: "Target for Stage (mg/kg)", data: d.target, backgroundColor: "#16a34a", borderRadius: 6 }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+  });
+</script>
+{% endif %}
+{% endblock %}

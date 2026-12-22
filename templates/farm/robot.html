@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+
+{% block page_title %}{{ t.nav_robot }}{% endblock %}
+
+{% block content %}
+<!-- Live Field Map -->
+<div class="agri-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h5 class="fw-bold mb-0"><i class="bi bi-geo-alt-fill text-success me-2"></i>Live Autonomous Field Map</h5>
+      <small class="text-muted">Simulated GPS grid tracking your ground rover &amp; aerial scout units in real time.</small>
+    </div>
+    <div class="d-flex gap-2 small">
+      <span class="badge badge-soft-success">● Active</span>
+      <span class="badge badge-soft-warning">● Charging/Dock</span>
+      <span class="badge badge-soft-danger">● E-Stop</span>
+    </div>
+  </div>
+
+  <div class="field-map-wrap">
+    <div class="field-zone" style="left:4%;top:6%;width:30%;height:42%;">Zone A • North Paddy</div>
+    <div class="field-zone" style="left:36%;top:6%;width:30%;height:42%;">Zone B • Tomato Rows</div>
+    <div class="field-zone" style="left:68%;top:6%;width:28%;height:42%;">Base Pad &amp; Solar Dock</div>
+    <div class="field-zone" style="left:4%;top:53%;width:45%;height:40%;">Zone C • Cotton Plot</div>
+    <div class="field-zone" style="left:51%;top:53%;width:45%;height:40%;">Zone D • Drip Orchard</div>
+
+    {% for bot in robots %}
+      <div class="robot-marker" id="map-robot-{{ bot.id }}" style="left:{{ bot.pos_x }}%;top:{{ bot.pos_y }}%;">
+        <div class="robot-dot {% if bot.status == 'Active' %}status-active{% elif bot.status == 'Emergency Stop' %}status-stop{% elif bot.status == 'Charging' or bot.status == 'Returning' %}status-charging{% endif %}" id="map-dot-{{ bot.id }}">
+          <i class="bi {% if 'Drone' in bot.name %}bi-send-fill{% else %}bi-robot{% endif %}"></i>
+        </div>
+        <span class="robot-label">{{ bot.name }}</span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Robot Control Cards -->
+<div class="row g-4 mb-4">
+  {% for bot in robots %}
+    <div class="col-lg-6">
+      <div class="agri-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <h5 class="fw-bold mb-0">
+              <i class="bi {% if 'Drone' in bot.name %}bi-send text-primary{% else %}bi-robot text-success{% endif %} me-2"></i>{{ bot.name }}
+            </h5>
+            <div class="small text-muted">{{ bot.model_code }} • {{ bot.role }}</div>
+          </div>
+          <span id="robot-status-{{ bot.id }}" class="badge rounded-pill px-3 py-2 {% if bot.status == 'Active' %}badge-soft-success{% elif bot.status == 'Emergency Stop' %}badge-soft-danger{% elif bot.status == 'Charging' or bot.status == 'Returning' %}badge-soft-warning{% else %}badge-soft-secondary{% endif %}">
+            {{ bot.status }}
+          </span>
+        </div>
+
+        <div class="row g-3 mb-3 small">
+          <div class="col-6">
+            <div class="d-flex justify-content-between mb-1"><span><i class="bi bi-battery-charging me-1"></i>Battery</span><strong id="robot-battery-text-{{ bot.id }}">{{ bot.battery_pct }}%</strong></div>
+            <div class="progress" style="height:8px;">
+              <div id="robot-battery-bar-{{ bot.id }}" class="progress-bar {% if bot.battery_pct < 25 %}bg-danger{% elif bot.battery_pct < 55 %}bg-warning{% else %}bg-success{% endif %}" style="width:{{ bot.battery_pct }}%"></div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="d-flex justify-content-between mb-1"><span><i class="bi bi-droplet-fill me-1"></i>Spray Tank</span><strong id="robot-tank-text-{{ bot.id }}">{{ bot.tank_pct }}%</strong></div>
+            <div class="progress" style="height:8px;">
+              <div id="robot-tank-bar-{{ bot.id }}" class="progress-bar bg-info" style="width:{{ bot.tank_pct }}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-2 small text-center mb-3">
+          <div class="col-4"><div class="p-2 rounded-3 bg-light border"><div class="text-muted">Speed</div><strong id="robot-speed-{{ bot.id }}">{{ bot.speed_kmh }} km/h</strong></div></div>
+          <div class="col-4"><div class="p-2 rounded-3 bg-light border"><div class="text-muted">Covered</div><strong id="robot-area-{{ bot.id }}">{{ bot.area_covered_acres }} acres</strong></div></div>
+          <div class="col-4">
+            <select id="robot-mode-{{ bot.id }}" class="form-select form-select-sm h-100 fw-semibold" onchange="sendRobotCommand({{ bot.id }}, 'mode', this.value)">
+              <option value="Auto" {% if bot.mode == 'Auto' %}selected{% endif %}>Auto AI</option>
+              <option value="Eco" {% if bot.mode == 'Eco' %}selected{% endif %}>Eco Solar</option>
+              <option value="Manual" {% if bot.mode == 'Manual' %}selected{% endif %}>Manual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="small text-muted mb-3">
+          <div><i class="bi bi-pin-map me-1 text-success"></i>Zone: <strong id="robot-zone-{{ bot.id }}">{{ bot.current_zone }}</strong></div>
+          <div><i class="bi bi-terminal me-1 text-primary"></i>Last Log: <strong id="robot-cmd-{{ bot.id }}">{{ bot.last_command }}</strong></div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-agri btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'start')"><i class="bi bi-play-fill me-1"></i>Start</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'pause')"><i class="bi bi-pause-fill me-1"></i>Pause</button>
+          <button class="btn btn-outline-primary btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'dock')"><i class="bi bi-house-door me-1"></i>Return Dock</button>
+          <button class="btn btn-outline-warning btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'charge')"><i class="bi bi-lightning-charge me-1"></i>Charge +20%</button>
+          <button class="btn btn-outline-info btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'refill')"><i class="bi bi-droplet me-1"></i>Refill</button>
+          <button class="btn btn-danger btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'stop')"><i class="bi bi-octagon-fill me-1"></i>E-Stop</button>
+          <button class="btn btn-soft-agri btn-sm" onclick="sendRobotCommand({{ bot.id }}, 'reset')"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</button>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Task Scheduler -->
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="agri-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-calendar-plus text-success me-2"></i>Dispatch New Robot Task</h6>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-2"><label class="form-label">Select Robot</label>{{ form.robot }}</div>
+        <div class="mb-2"><label class="form-label">Mission Title</label>{{ form.title }}</div>
+        <div class="mb-2"><label class="form-label">Task Type</label>{{ form.task_type }}</div>
+        <div class="mb-2"><label class="form-label">Field Zone</label>{{ form.field_zone }}</div>
+        <div class="mb-2"><label class="form-label">Scheduled Time</label>{{ form.scheduled_time }}</div>
+        <div class="mb-3"><label class="form-label">Notes</label>{{ form.notes }}</div>
+        <button type="submit" class="btn btn-agri w-100"><i class="bi bi-send-check me-1"></i>Queue Mission</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="agri-card p-4 h-100">
+      <h6 class="fw-bold mb-3">Mission Queue &amp; Completed Tasks</h6>
+      <div class="table-responsive">
+        <table class="table table-hover small mb-0">
+          <thead class="table-light"><tr><th>Mission</th><th>Unit</th><th>Zone</th><th>Schedule</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for task in tasks %}
+              <tr>
+                <td>
+                  <div class="fw-bold">{{ task.title }}</div>
+                  <div class="text-muted" style="font-size:.75rem;">{{ task.task_type }}{% if task.notes %} • {{ task.notes }}{% endif %}</div>
+                </td>
+                <td>{{ task.robot.name }}</td>
+                <td>{{ task.field_zone }}</td>
+                <td>{{ task.scheduled_time }}</td>
+                <td>
+                  <span class="badge {% if task.status == 'Completed' %}badge-soft-success{% elif task.status == 'In Progress' %}badge-soft-info{% else %}badge-soft-warning{% endif %}">
+                    {{ task.status }}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap">
+                  {% if task.status == 'Queued' %}
+                    <form method="post" action="{% url 'robot_task_action' task.id 'start' %}" class="d-inline">
+                      {% csrf_token %}<button class="btn btn-soft-agri btn-sm py-0 px-2" title="Run"><i class="bi bi-play-fill"></i></button>
+                    </form>
+                  {% endif %}
+                  {% if task.status != 'Completed' %}
+                    <form method="post" action="{% url 'robot_task_action' task.id 'complete' %}" class="d-inline">
+                      {% csrf_token %}<button class="btn btn-outline-success btn-sm py-0 px-2" title="Complete"><i class="bi bi-check2"></i></button>
+                    </form>
+                  {% endif %}
+                  <form method="post" action="{% url 'robot_task_action' task.id 'delete' %}" class="d-inline">
+                    {% csrf_token %}<button class="btn btn-link text-danger btn-sm p-0 ms-1" title="Delete"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-4">No robot missions queued yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
